@@ -33,7 +33,7 @@ Bake reads each from the environment.
 
 The writable folders are for the volumes that a run mounts over a checkout's folders (such as `node_modules` or
 `target`, whose host files may be another platform's): a volume takes its owner from the image's directory, so a run
-with `--user` can write to it.
+with `--user` can write to it. Each entry is a plain relative path under `/src`: no globs and no `..`.
 
 ## Building
 
@@ -46,6 +46,6 @@ PREFIX=myproject- RUST_VERSION=1.100.0 PLAYWRIGHT_VERSION=1.65.2 docker buildx b
 
 The second builds all four images, and builds `rust` before `e2e`, which starts from it. To build the e2e image on its
 own with `docker build`, point it at a Rust image that is already built:
-`docker build --build-context rust=docker-image://myproject-rust --build-arg PLAYWRIGHT_VERSION=1.65.2 -f dockerfiles/e2e.Dockerfile .`
+`docker build -t myproject-e2e --build-context rust=docker-image://myproject-rust --build-arg PLAYWRIGHT_VERSION=1.65.2 -f dockerfiles/e2e.Dockerfile .`
 
 `scripts/smoke.sh` checks the built images.

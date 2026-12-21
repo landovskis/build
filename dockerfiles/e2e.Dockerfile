@@ -5,6 +5,7 @@
 # `docker build --build-context rust=docker-image://<rust image> …` takes one already built.
 FROM node:lts-slim AS node
 
+# hadolint ignore=DL3006 # `rust` is a build context (the Rust image), not a registry image: it has no tag
 FROM rust
 # The Playwright version whose Chromium build is installed. Required: it is the version the project's tests lock.
 ARG PLAYWRIGHT_VERSION

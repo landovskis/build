@@ -5,6 +5,7 @@ FROM node:lts-slim
 # Space-separated folders under /src that are made writable by any user (see the last RUN). Empty: none.
 ARG WRITABLE_DIRS=""
 # Checks that run on Python's standard library.
+# hadolint ignore=DL3008 # the distribution's current python3, as the Debian release of the node image ships it; a pin would go stale with every rebuild
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 \
     && rm -rf /var/lib/apt/lists/*

@@ -11,6 +11,7 @@ ARG WASM_BINDGEN_VERSION=""
 # Space-separated folders under /src that are made writable by any user (see the last RUN). Empty: none.
 ARG WRITABLE_DIRS=""
 # procps: tests that send a signal through an external `kill` need it, which the slim image does not have.
+# hadolint ignore=DL3008 # the distribution's current procps, as the Debian release of the base image ships it; a pin would go stale with every rebuild
 RUN apt-get update \
     && apt-get install -y --no-install-recommends procps \
     && rm -rf /var/lib/apt/lists/*

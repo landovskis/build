@@ -61,6 +61,18 @@ class ImageTag(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotEqual(before, self.tag({name: "x"}))
 
+    def test_missing_bake_file_fails(self):
+        (self.root / "docker-bake.hcl").unlink()
+        with self.assertRaises(SystemExit) as caught:
+            self.tag()
+        self.assertIn("docker-bake.hcl", str(caught.exception))
+
+    def test_cli_missing_bake_file_fails(self):
+        (self.root / "docker-bake.hcl").unlink()
+        result = self.run_cli()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("docker-bake.hcl", result.stderr)
+
     def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         clean = {k: v for k, v in os.environ.items() if k != "GITHUB_OUTPUT"}
         return subprocess.run(

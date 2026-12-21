@@ -7,7 +7,7 @@ Callers pull ghcr.io/<owner>/<image>:<tag> and build the images only when that t
 exactly what they are built from:
 
     every file under dockerfiles/ but its Markdown (the README does not change an image)
-    docker-bake.hcl
+    docker-bake.hcl (required)
     the content variables (CONTENT_VARS), as `NAME=VALUE` lines in that fixed order; one not given counts as empty
 
 Nothing else moves it. When GITHUB_OUTPUT is set, `tag=<tag>` is also written there. Standard library only.
@@ -42,8 +42,9 @@ def image_tag(root: Path, values: dict[str, str]) -> str:
         if p.is_file() and p.suffix != ".md"
     }
     bake = root / "docker-bake.hcl"
-    if bake.is_file():
-        files[bake.relative_to(root).as_posix()] = bake
+    if not bake.is_file():
+        raise SystemExit(f"image_tag.py: no docker-bake.hcl under {root}")
+    files[bake.relative_to(root).as_posix()] = bake
     for name in sorted(files):
         digest.update(name.encode() + b"\0")
         digest.update(files[name].read_bytes() + b"\0")

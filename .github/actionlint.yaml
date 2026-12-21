@@ -1,0 +1,11 @@
+# actionlint 1.7.12 predates two things this repository uses; each is declared here, narrowly.
+self-hosted-runner:
+  # GitHub's hosted ubuntu-26.04 runner, which actionlint does not know yet.
+  labels:
+    - ubuntu-26.04
+paths:
+  .github/workflows/images.yml:
+    ignore:
+      # github.job_workflow_sha is a documented context property (the commit of the reusable workflow's file) that
+      # actionlint's context type does not have yet.
+      - 'property "job_workflow_sha" is not defined in object type'

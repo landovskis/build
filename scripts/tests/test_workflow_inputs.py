@@ -14,6 +14,21 @@ sys.path.insert(0, str(SCRIPTS))
 
 import workflow_inputs  # noqa: E402
 
+# Valid inputs for a rust-only build; each test overrides what it is about.
+VALID = {
+    "prefix": "p-",
+    "rust_version": "1.100.0",
+    "playwright_version": "",
+    "targets": ["rust"],
+    "node_version": "26.15.1",
+    "sccache_version": "0.22.0",
+    "just_version": "1.60.0",
+}
+
+
+def validate(**overrides: object) -> None:
+    workflow_inputs.validate(**{**VALID, **overrides})  # type: ignore[arg-type]
+
 
 class Targets(unittest.TestCase):
     def test_e2e_adds_rust(self) -> None:
@@ -36,29 +51,59 @@ class Targets(unittest.TestCase):
 
 class Validate(unittest.TestCase):
     def test_valid(self) -> None:
-        workflow_inputs.validate(prefix="p-", rust_version="1.100.0", playwright_version="", targets=["rust"])
+        validate()
 
     def test_missing_rust_version(self) -> None:
         with self.assertRaisesRegex(ValueError, "rust-version"):
-            workflow_inputs.validate(prefix="p-", rust_version="", playwright_version="", targets=["rust"])
+            validate(rust_version="")
 
     def test_missing_prefix(self) -> None:
         with self.assertRaisesRegex(ValueError, "prefix"):
-            workflow_inputs.validate(prefix="", rust_version="1.100.0", playwright_version="", targets=["rust"])
+            validate(prefix="")
 
     def test_e2e_needs_playwright(self) -> None:
         with self.assertRaisesRegex(ValueError, "playwright-version"):
-            workflow_inputs.validate(
-                prefix="p-", rust_version="1.100.0", playwright_version="", targets=["rust", "e2e"]
-            )
+            validate(targets=["rust", "e2e"])
 
     def test_playwright_not_needed_without_e2e(self) -> None:
-        workflow_inputs.validate(prefix="p-", rust_version="1.100.0", playwright_version="", targets=["rust", "js"])
+        validate(targets=["rust", "js"])
+
+
+class PinnedVersions(unittest.TestCase):
+    INPUTS = {"node-version": "node_version", "sccache-version": "sccache_version", "just-version": "just_version"}
+
+    def test_accepts_full_versions(self) -> None:
+        for version in ("26.15.1", "0.22.0", "1.60.0", "10.0.0-beta.1"):
+            for name, arg in self.INPUTS.items():
+                with self.subTest(input=name, version=version):
+                    validate(targets=["rust", "js", "docs", "e2e"], playwright_version="1.65.2", **{arg: version})
+
+    def test_rejects_partial_or_floating_versions(self) -> None:
+        for version in ("26", "0.22", "lts", "latest", "v1.60.0", "^1.60.0", "~0.22.0", "1.60.0 ", "1.60.0\n", "1.60.0-"):
+            for name, arg in self.INPUTS.items():
+                with self.subTest(input=name, version=version), self.assertRaisesRegex(ValueError, name):
+                    validate(targets=["rust", "js"], **{arg: version})
+
+    def test_node_version_needed_by_node_images(self) -> None:
+        for targets in (["js"], ["docs"], ["rust", "e2e"]):
+            with self.subTest(targets=targets), self.assertRaisesRegex(ValueError, "node-version"):
+                validate(targets=targets, playwright_version="1.65.2", node_version="")
+
+    def test_node_version_not_needed_for_rust_alone(self) -> None:
+        validate(targets=["rust"], node_version="")
+
+    def test_rust_tools_needed_by_rust_image(self) -> None:
+        for arg, name in (("sccache_version", "sccache-version"), ("just_version", "just-version")):
+            with self.subTest(input=name), self.assertRaisesRegex(ValueError, name):
+                validate(targets=["rust", "js"], **{arg: ""})
+
+    def test_rust_tools_not_needed_without_rust(self) -> None:
+        validate(targets=["js", "docs"], sccache_version="", just_version="")
 
 
 class Prefix(unittest.TestCase):
     def check(self, prefix: str) -> None:
-        workflow_inputs.validate(prefix=prefix, rust_version="1.100.0", playwright_version="", targets=["rust"])
+        validate(prefix=prefix)
 
     def test_accepts_usual_prefixes(self) -> None:
         for prefix in ("p-", "cityloom-", "a.b_c-1", "0x"):
@@ -72,9 +117,7 @@ class Prefix(unittest.TestCase):
 
 class WritableDirs(unittest.TestCase):
     def check(self, **dirs: str) -> None:
-        workflow_inputs.validate(
-            prefix="p-", rust_version="1.100.0", playwright_version="", targets=["rust"], writable_dirs=dirs
-        )
+        validate(writable_dirs=dirs)
 
     def test_accepts_plain_relative_paths(self) -> None:
         self.check(**{"rust-writable-dirs": "a b/c d.e target", "js-writable-dirs": ""})
@@ -94,10 +137,12 @@ class Registry(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    VERSIONS = {"NODE_VERSION": "26.15.1", "SCCACHE_VERSION": "0.22.0", "JUST_VERSION": "1.60.0"}
+
     def run_cli(self, **env: str) -> tuple[subprocess.CompletedProcess[str], str]:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "output"
-            full = {"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(out), **env}
+            full = {"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(out), **self.VERSIONS, **env}
             proc = subprocess.run(
                 [sys.executable, str(SCRIPTS / "workflow_inputs.py")], env=full, capture_output=True, text=True
             )
@@ -117,6 +162,12 @@ class Cli(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1)
         self.assertIn("js-writable-dirs", proc.stdout)
+        self.assertEqual(out, "")
+
+    def test_cli_checks_pinned_versions(self) -> None:
+        proc, out = self.run_cli(PREFIX="p-", TARGETS="js", RUST_VERSION="1.100.0", OWNER="o", NODE_VERSION="26")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("node-version", proc.stdout)
         self.assertEqual(out, "")
 
     def test_error_annotation_and_exit_code(self) -> None:

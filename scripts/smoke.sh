@@ -5,8 +5,9 @@
 #
 # The images are <image-ref-prefix><rust|js|docs|e2e>:<tag>, e.g. `ghcr.io/owner/proj-` (REGISTRY and PREFIX of the bake
 # file). The last four arguments are each image's writable directories as one space-separated string (empty: none), as
-# given to the bake file; the e2e image also holds the Rust image's. RUST_VERSION and WASM_BINDGEN_VERSION are read from
-# the environment: rustc must report the first; wasm-bindgen the second when it is set (empty: not installed).
+# given to the bake file; the e2e image also holds the Rust image's. Versions are read from the environment: rustc must
+# report RUST_VERSION; node exactly NODE_VERSION, and sccache and just exactly SCCACHE_VERSION and JUST_VERSION (all
+# three required); wasm-bindgen WASM_BINDGEN_VERSION when it is set (empty: not installed).
 set -euo pipefail
 
 if [ "$#" -ne 7 ]; then
@@ -15,6 +16,9 @@ if [ "$#" -ne 7 ]; then
 fi
 prefix=$1 tag=$2 playwright=$3 rust_dirs=$4 js_dirs=$5 docs_dirs=$6 e2e_dirs=$7
 : "${RUST_VERSION:?RUST_VERSION is not set}"
+: "${NODE_VERSION:?NODE_VERSION is not set}"
+: "${SCCACHE_VERSION:?SCCACHE_VERSION is not set}"
+: "${JUST_VERSION:?JUST_VERSION is not set}"
 wasm_bindgen=${WASM_BINDGEN_VERSION:-}
 [ -n "$playwright" ] || { echo "smoke: the Playwright version is empty" >&2; exit 2; }
 
@@ -35,6 +39,12 @@ expect_contains() {
     esac
 }
 
+# expect_equals <what> <expected> <actual>
+expect_equals() {
+    [ "$3" = "$2" ] || fail "$1: '$3' is not '$2'"
+    echo "ok: $1: $3"
+}
+
 # check_dirs <image> <dirs…>: each exists under /src with mode 1777.
 check_dirs() {
     local image=$1 dir mode
@@ -52,9 +62,11 @@ for image in rust e2e; do
         expect_contains "$image wasm-bindgen" "$wasm_bindgen" "$(run "$image" wasm-bindgen --version)"
     fi
 done
-# sccache: installed, set as rustc's wrapper, and its folders (with CARGO_HOME and CARGO_TARGET_DIR) usable by any user.
+# sccache and just at the pinned versions; sccache set as rustc's wrapper, and its folders (with CARGO_HOME and
+# CARGO_TARGET_DIR) usable by any user.
 for image in rust e2e; do
-    expect_contains "$image sccache" "sccache" "$(run "$image" sccache --version)"
+    expect_equals "$image sccache" "sccache $SCCACHE_VERSION" "$(run "$image" sccache --version)"
+    expect_equals "$image just" "just $JUST_VERSION" "$(run "$image" just --version)"
     wrapper=$(run "$image" printenv RUSTC_WRAPPER) || fail "$image: RUSTC_WRAPPER is not set"
     [ "$wrapper" = sccache ] || fail "$image: RUSTC_WRAPPER is '$wrapper', not sccache"
     echo "ok: $image: RUSTC_WRAPPER=sccache"
@@ -65,7 +77,7 @@ for image in rust e2e; do
     done
 done
 for image in js docs e2e; do
-    expect_contains "$image node" "v" "$(run "$image" node --version)"
+    expect_equals "$image node" "v$NODE_VERSION" "$(run "$image" node --version)"
 done
 expect_contains "docs python3" "Python 3" "$(run docs python3 --version)"
 

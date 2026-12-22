@@ -55,6 +55,8 @@ jobs:
     with:
       prefix: build-test-
       rust-version: 1.100.0
+      # node-version, sccache-version and just-version are left at the workflow's defaults, the path most callers take;
+      # the smoke job checks the images hold exactly those versions.
       wasm-bindgen-version: 0.2.130
       playwright-version: 1.65.2
       rust-writable-dirs: target node_modules .tools
@@ -71,8 +73,12 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # The versions the images must hold; Node, sccache and just are the workflow's defaults (scripts/tests checks this).
     env:
       RUST_VERSION: 1.100.0
+      NODE_VERSION: 26.15.1
+      SCCACHE_VERSION: 0.22.0
+      JUST_VERSION: 1.60.0
       WASM_BINDGEN_VERSION: 0.2.130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,6 +1,11 @@
 # Node for a project's JavaScript: `npm ci`, scripts and builds, with the caller's checkout mounted at /src (see
-# dockerfiles/README.md). Node LTS. Nothing of the checkout is built into the image.
-FROM node:lts-slim
+# dockerfiles/README.md). Node at NODE_VERSION. Nothing of the checkout is built into the image.
+
+# The Node release the image is built on, as a full version (e.g. 26.15.1), so that a rebuild gets the same Node.
+# Required: the bake file (or `--build-arg`) must give it.
+ARG NODE_VERSION
+
+FROM node:${NODE_VERSION}-slim
 # Space-separated folders under /src that are made writable by any user (see the last RUN). Empty: none.
 ARG WRITABLE_DIRS=""
 # A run as the host's user (`--user`) has no writable home for npm's cache.

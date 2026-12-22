@@ -20,16 +20,25 @@ RUN rustup target add wasm32-unknown-unknown \
     && rustup component add rustfmt clippy
 # sccache (see ENV below) keeps only its local disk cache, so it is built without the cloud backends. It has its own
 # layer, above the wasm-bindgen install, so that a new version of that does not build it again. It and the tools below
-# go in /usr/local/bin, outside CARGO_HOME (below).
-RUN cargo install sccache --locked --no-default-features --root /usr/local \
+# go in /usr/local/bin, outside CARGO_HOME (below). Its version is a build arg, declared just above the layer that uses
+# it, so that a rebuild gets the same sccache and a new version of `just` (below) does not build it again.
+# Required: the bake file (or `--build-arg`) must give it.
+ARG SCCACHE_VERSION
+RUN [ -n "$SCCACHE_VERSION" ] \
+    || { echo "SCCACHE_VERSION is not set: the image cannot install sccache" >&2; exit 1; }
+RUN cargo install sccache --version "$SCCACHE_VERSION" --locked --no-default-features --root /usr/local \
     && rm -rf /usr/local/.crates.toml /usr/local/.crates2.json \
         "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME"/.package-cache* "$CARGO_HOME"/.global-cache
 # wasm-bindgen-cli must match the wasm-bindgen crate exactly, so its version is the project's pin, given as
-# WASM_BINDGEN_VERSION. Empty: it is not installed. `just` goes in /usr/local/bin too.
+# WASM_BINDGEN_VERSION. Empty: it is not installed. `just` goes in /usr/local/bin too, at JUST_VERSION, so that a
+# rebuild gets the same `just`. Required: the bake file (or `--build-arg`) must give it.
+ARG JUST_VERSION
+RUN [ -n "$JUST_VERSION" ] \
+    || { echo "JUST_VERSION is not set: the image cannot install just" >&2; exit 1; }
 RUN if [ -n "$WASM_BINDGEN_VERSION" ]; then \
         cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked --root /usr/local; \
     fi \
-    && cargo install just --locked --root /usr/local \
+    && cargo install just --version "$JUST_VERSION" --locked --root /usr/local \
     && rm -rf /usr/local/.crates.toml /usr/local/.crates2.json \
         "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME"/.package-cache* "$CARGO_HOME"/.global-cache
 # Cargo's downloads (the registry, the git dependencies) and the locks that guard them, in one directory, so that

@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: landovskis/build/.github/workflows/images.yml@<sha> # v1.0.0
+    uses: landovskis/build/.github/workflows/images.yml@<sha> # v1.1.0
     with:
       prefix: myproject-
       rust-version: 1.100.0
@@ -48,6 +48,9 @@ All inputs are strings.
 | `prefix`               | required            | Start of every image's name, after the registry.                                                              |
 | `targets`              | `rust js docs e2e`  | The images to build, space-separated. `e2e` starts from `rust`, so asking for it adds `rust`.                 |
 | `rust-version`         | required            | The Rust release the `rust` and `e2e` images are built on.                                                    |
+| `node-version`         | `26.15.1`           | Node release of `js`, `docs` and `e2e` (the `node` image's tag, without `-slim`).                             |
+| `sccache-version`      | `0.22.0`            | Version of `sccache` to install in `rust` (and so `e2e`).                                                     |
+| `just-version`         | `1.60.0`            | Version of `just` to install in `rust` (and so `e2e`).                                                        |
 | `wasm-bindgen-version` | empty               | Version of `wasm-bindgen-cli` to install; it must match the project's `wasm-bindgen` crate. Empty: none.      |
 | `playwright-version`   | required for `e2e`  | Playwright version whose Chromium build the `e2e` image installs.                                             |
 | `rust-writable-dirs`   | empty               | Space-separated folders under `/src` made writable by any user in `rust` (and so `e2e`). Plain relative paths. |
@@ -56,7 +59,9 @@ All inputs are strings.
 | `e2e-writable-dirs`    | empty               | The same, in `e2e`, in addition to `rust-writable-dirs`.                                                      |
 | `source`               | empty               | Repository URL for the `org.opencontainers.image.source` label, which links a GHCR package to it.             |
 
-The run fails, naming the input, when `prefix` or `rust-version` is empty, when `targets` names anything but `rust`, `js`, `docs` or `e2e`, or when `e2e` is a target and `playwright-version` is empty.
+The run fails, naming the input, when `prefix` or `rust-version` is empty, when `targets` names anything but `rust`, `js`, `docs` or `e2e`, when `e2e` is a target and `playwright-version` is empty, or when `node-version`, `sccache-version` or `just-version` is not a full `MAJOR.MINOR.PATCH` version, or is empty while a target needs it.
+
+`node-version`, `sccache-version` and `just-version` default to the latest stable versions when the release was cut, so a caller pinned to a release builds the same tools every time its images are rebuilt; a later release may move the defaults, which changes the tag. Set them to move on without waiting for a release, or to stay on older versions. They are part of the tag, like every version input.
 
 ### Outputs
 
@@ -78,8 +83,8 @@ PREFIX=myproject- RUST_VERSION=1.100.0 docker buildx bake rust js docs
 PREFIX=myproject- RUST_VERSION=1.100.0 WASM_BINDGEN_VERSION=0.2.130 PLAYWRIGHT_VERSION=1.65.2 docker buildx bake
 ```
 
-The images are `myproject-<target>:latest`; `REGISTRY` and `TAG` change that. `scripts/smoke.sh` checks the built images (its header says how), and `scripts/image_tag.py` prints the tag the workflow would use. The tests run with `python3 -m unittest discover -s scripts/tests`. See [`dockerfiles/README.md`](dockerfiles/README.md) for all the variables.
+`NODE_VERSION`, `SCCACHE_VERSION` and `JUST_VERSION` default to the same versions as the workflow's inputs. The images are `myproject-<target>:latest`; `REGISTRY` and `TAG` change that. `scripts/smoke.sh` checks the built images (its header says how), and `scripts/image_tag.py` prints the tag the workflow would use. The tests run with `python3 -m unittest discover -s scripts/tests`. See [`dockerfiles/README.md`](dockerfiles/README.md) for all the variables.
 
 ## Versioning
 
-Releases are tags `v1.0.0`, `v1.1.0`, … of this repository; there is no moving `v1` tag. A caller pins the workflow by the commit SHA of a tag and notes the tag in a comment (`@<sha> # v1.0.0`), and moves to a new release by changing both. A change to a Dockerfile or the bake file changes every caller's image tag, so callers rebuild their images on moving to a release that has one.
+Releases are tags `v1.0.0`, `v1.1.0`, … of this repository; there is no moving `v1` tag. A caller pins the workflow by the commit SHA of a tag and notes the tag in a comment (`@<sha> # v1.0.0`), and moves to a new release by changing both. A change to a Dockerfile or the bake file, or to the default `node-version`, `sccache-version` or `just-version`, changes every caller's image tag, so callers rebuild their images on moving to a release that has one. The Rust and Node base images are pinned by version tag, not by digest, so a rebuild can still pick up the Debian updates their maintainers push under the same tag; the tools in them do not change.

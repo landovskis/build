@@ -1,7 +1,12 @@
 # A documentation site (Node, for example Docusaurus): its dev server, its build and the Python scripts that check it,
-# with the caller's checkout mounted at /src (see dockerfiles/README.md). Node LTS and Python 3. Nothing of the checkout
-# is built into the image.
-FROM node:lts-slim
+# with the caller's checkout mounted at /src (see dockerfiles/README.md). Node at NODE_VERSION and Python 3. Nothing of
+# the checkout is built into the image.
+
+# The Node release the image is built on, as a full version (e.g. 26.15.1), so that a rebuild gets the same Node.
+# Required: the bake file (or `--build-arg`) must give it.
+ARG NODE_VERSION
+
+FROM node:${NODE_VERSION}-slim
 # Space-separated folders under /src that are made writable by any user (see the last RUN). Empty: none.
 ARG WRITABLE_DIRS=""
 # Checks that run on Python's standard library.

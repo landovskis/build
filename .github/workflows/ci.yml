@@ -1,7 +1,7 @@
 name: CI
 
 # Lints and tests this repository, then builds the images with the reusable workflow itself (the integration test of
-# images.yml, its checkout at job_workflow_sha included) and runs the smoke checks on what it built.
+# images.yml, its checkout of the pinned commit included) and runs the smoke checks on what it built.
 on:
   pull_request:
   push:

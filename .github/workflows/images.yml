@@ -80,12 +80,32 @@ jobs:
       E2E_WRITABLE_DIRS: ${{ inputs.e2e-writable-dirs }}
     steps:
       # The called workflow's own repository at the commit the caller pinned: the checkout action's default would be
-      # the caller's repository. job_workflow_sha is that commit, also when this workflow calls itself (ci.yml).
+      # the caller's repository. job.workflow_repository and job.workflow_sha name the repository and commit of this
+      # workflow file, also when this workflow calls itself (ci.yml). Empty values would silently check out main, so
+      # both are checked before and the checked-out commit after.
+      - name: Check where this workflow comes from
+        env:
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ]; then
+            echo "::error::job.workflow_repository ('$WORKFLOW_REPOSITORY') or job.workflow_sha ('$WORKFLOW_SHA') is empty, so the caller's pinned commit of this workflow is unknown"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: landovskis/build
-          ref: ${{ github.job_workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           persist-credentials: false
+      - name: Check the checked-out commit is the pinned one
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          head=$(git rev-parse HEAD)
+          if [ "$head" != "$WORKFLOW_SHA" ]; then
+            echo "::error::checked out $head, not the pinned $WORKFLOW_SHA"
+            exit 1
+          fi
       - id: inputs
         name: Check the inputs
         env:

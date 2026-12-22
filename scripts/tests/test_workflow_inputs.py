@@ -56,6 +56,38 @@ class Validate(unittest.TestCase):
         workflow_inputs.validate(prefix="p-", rust_version="1.100.0", playwright_version="", targets=["rust", "js"])
 
 
+class Prefix(unittest.TestCase):
+    def check(self, prefix: str) -> None:
+        workflow_inputs.validate(prefix=prefix, rust_version="1.100.0", playwright_version="", targets=["rust"])
+
+    def test_accepts_usual_prefixes(self) -> None:
+        for prefix in ("p-", "cityloom-", "a.b_c-1", "0x"):
+            self.check(prefix)
+
+    def test_rejects_bad_prefixes(self) -> None:
+        for prefix in ("P-", "-p", ".p", "a b", "a/b", "a:b", "a\nb", "p-\n", "é"):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "prefix"):
+                self.check(prefix)
+
+
+class WritableDirs(unittest.TestCase):
+    def check(self, **dirs: str) -> None:
+        workflow_inputs.validate(
+            prefix="p-", rust_version="1.100.0", playwright_version="", targets=["rust"], writable_dirs=dirs
+        )
+
+    def test_accepts_plain_relative_paths(self) -> None:
+        self.check(**{"rust-writable-dirs": "a b/c d.e target", "js-writable-dirs": ""})
+
+    def test_rejects_bad_entries(self) -> None:
+        for bad in ("*", "a/*", "a?", "a[0]", "/etc", "..", "a/../b", "../a", "a/.."):
+            with self.subTest(entry=bad), self.assertRaisesRegex(ValueError, "e2e-writable-dirs"):
+                self.check(**{"e2e-writable-dirs": f"ok {bad}"})
+
+    def test_dots_inside_a_name_are_fine(self) -> None:
+        self.check(**{"rust-writable-dirs": "..foo a..b .cache"})
+
+
 class Registry(unittest.TestCase):
     def test_registry_lowercases_owner(self) -> None:
         self.assertEqual(workflow_inputs.registry("Landovskis"), "ghcr.io/landovskis/")
@@ -78,6 +110,14 @@ class Cli(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("targets=rust js e2e\n", out)
         self.assertIn("registry=ghcr.io/landovskis/\n", out)
+
+    def test_cli_checks_writable_dirs(self) -> None:
+        proc, out = self.run_cli(
+            PREFIX="p-", TARGETS="rust", RUST_VERSION="1.100.0", OWNER="o", JS_WRITABLE_DIRS="../x"
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("js-writable-dirs", proc.stdout)
+        self.assertEqual(out, "")
 
     def test_error_annotation_and_exit_code(self) -> None:
         proc, out = self.run_cli(PREFIX="", TARGETS="rust", RUST_VERSION="1.100.0", OWNER="o")

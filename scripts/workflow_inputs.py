@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the reusable images workflow's inputs and normalises its targets. Standard library only.
 
-In the workflow it reads PREFIX, TARGETS, RUST_VERSION, PLAYWRIGHT_VERSION and OWNER from the environment, prints an
+In the workflow it reads PREFIX, TARGETS, RUST_VERSION, PLAYWRIGHT_VERSION, OWNER and the *_WRITABLE_DIRS from the environment, prints an
 `::error::` annotation and exits 1 when an input is wrong, and otherwise appends `targets=` and `registry=` to
 $GITHUB_OUTPUT.
 """
@@ -9,10 +9,22 @@ $GITHUB_OUTPUT.
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 # The targets of docker-bake.hcl, in the order they are built and named.
 TARGETS = ("rust", "js", "docs", "e2e")
+
+# What an image name may start with: lowercase, as OCI repository names are (ghcr.io/<owner>/<prefix><target>).
+PREFIX = re.compile(r"[a-z0-9][a-z0-9._-]*")
+
+# The writable-dirs inputs and the environment variables they arrive in.
+WRITABLE_DIRS = {
+    "rust-writable-dirs": "RUST_WRITABLE_DIRS",
+    "js-writable-dirs": "JS_WRITABLE_DIRS",
+    "docs-writable-dirs": "DOCS_WRITABLE_DIRS",
+    "e2e-writable-dirs": "E2E_WRITABLE_DIRS",
+}
 
 
 def normalise_targets(text: str) -> list[str]:
@@ -29,14 +41,36 @@ def normalise_targets(text: str) -> list[str]:
     return [name for name in TARGETS if name in wanted]
 
 
-def validate(*, prefix: str, rust_version: str, playwright_version: str, targets: list[str]) -> None:
-    """Raises ValueError, naming the input, when a required input is missing."""
+def validate_writable_dirs(name: str, text: str) -> None:
+    """Raises ValueError, naming the input `name`, unless every entry of `text` is a plain path relative to /src."""
+    for entry in text.split():
+        if any(c in entry for c in "*?["):
+            raise ValueError(f"{name}: '{entry}' has a glob character (* ? [); name each folder")
+        if entry.startswith("/"):
+            raise ValueError(f"{name}: '{entry}' is absolute; folders are relative to /src")
+        if ".." in entry.split("/"):
+            raise ValueError(f"{name}: '{entry}' has a '..' segment; folders stay under /src")
+
+
+def validate(
+    *,
+    prefix: str,
+    rust_version: str,
+    playwright_version: str,
+    targets: list[str],
+    writable_dirs: dict[str, str] | None = None,
+) -> None:
+    """Raises ValueError, naming the input, when an input is missing or malformed."""
     if not prefix:
         raise ValueError("prefix is not set: it is the start of every image's name, e.g. prefix: myproject-")
+    if not PREFIX.fullmatch(prefix):
+        raise ValueError(f"prefix '{prefix}' is not valid: use lowercase letters, digits, '.', '_' and '-', starting with a letter or digit")
     if not rust_version:
         raise ValueError("rust-version is not set: it is the Rust release the images are built on, e.g. 1.100.0")
     if "e2e" in targets and not playwright_version:
         raise ValueError("playwright-version is not set: the e2e target needs it to install Chromium")
+    for name, text in (writable_dirs or {}).items():
+        validate_writable_dirs(name, text)
 
 
 def registry(owner: str) -> str:
@@ -53,6 +87,7 @@ def main() -> int:
             rust_version=env.get("RUST_VERSION", ""),
             playwright_version=env.get("PLAYWRIGHT_VERSION", ""),
             targets=targets,
+            writable_dirs={name: env.get(var, "") for name, var in WRITABLE_DIRS.items()},
         )
     except ValueError as error:
         print(f"::error::{error}")

@@ -52,6 +52,18 @@ for image in rust e2e; do
         expect_contains "$image wasm-bindgen" "$wasm_bindgen" "$(run "$image" wasm-bindgen --version)"
     fi
 done
+# sccache: installed, set as rustc's wrapper, and its folders (with CARGO_HOME and CARGO_TARGET_DIR) usable by any user.
+for image in rust e2e; do
+    expect_contains "$image sccache" "sccache" "$(run "$image" sccache --version)"
+    wrapper=$(run "$image" printenv RUSTC_WRAPPER) || fail "$image: RUSTC_WRAPPER is not set"
+    [ "$wrapper" = sccache ] || fail "$image: RUSTC_WRAPPER is '$wrapper', not sccache"
+    echo "ok: $image: RUSTC_WRAPPER=sccache"
+    for dir in /cargo /target /sccache; do
+        mode=$(run "$image" stat -c %a "$dir") || fail "$image: $dir does not exist"
+        [ "$mode" = 1777 ] || fail "$image: $dir has mode $mode, not 1777"
+        echo "ok: $image: $dir is 1777"
+    done
+done
 for image in js docs e2e; do
     expect_contains "$image node" "v" "$(run "$image" node --version)"
 done

@@ -61,6 +61,8 @@ def parse_values(pairs: list[str]) -> dict[str, str]:
             raise SystemExit(f"image_tag.py: --set wants NAME=VALUE, got '{pair}'")
         if name not in CONTENT_VARS:
             raise SystemExit(f"image_tag.py: unknown variable {name}; known: {', '.join(CONTENT_VARS)}")
+        if "\n" in value or "\r" in value:
+            raise SystemExit(f"image_tag.py: the value of {name} has a newline")
         values[name] = value
     return values
 

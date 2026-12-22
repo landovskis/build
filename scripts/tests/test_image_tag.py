@@ -87,6 +87,17 @@ class ImageTag(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("PREFIX", result.stderr)
 
+    def test_cli_rejects_malformed_set(self):
+        result = self.run_cli("--set", "RUST_VERSION")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("NAME=VALUE", result.stderr)
+
+    def test_cli_rejects_newline_in_value(self):
+        result = self.run_cli("--set", "RUST_VERSION=1.100.0\nWASM_BINDGEN_VERSION=9")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("RUST_VERSION", result.stderr)
+        self.assertIn("newline", result.stderr)
+
     def test_cli_set_matches_function(self):
         result = self.run_cli("--set", "RUST_VERSION=1.100.0")
         self.assertEqual(result.returncode, 0, result.stderr)

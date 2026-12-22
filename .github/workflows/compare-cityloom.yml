@@ -1,0 +1,60 @@
+name: Compare CityLoom images (throwaway)
+
+# One-off: compares CityLoom's toolchain images built from its own Dockerfiles (OLD_TAG) with those built from
+# landovskis/build (NEW_TAG). Report only; differences are judged by a person. Lives on a throwaway branch.
+on:
+  push:
+    branches: [compare/cityloom-shared-images]
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/landovskis/
+  OLD_TAG: fe806c3118433e82
+  NEW_TAG: 074055ba7ef858c4
+
+jobs:
+  compare:
+    name: Compare ${{ matrix.image }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [rust, js, docs, e2e]
+    steps:
+      - name: Describe both images
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          describe() {
+            ref="${REGISTRY}cityloom-$IMAGE:$1"
+            docker pull -q "$ref" >/dev/null
+            echo "## config"
+            docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$ref" | sort
+            docker inspect --format 'WorkingDir={{.Config.WorkingDir}} User={{.Config.User}} Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Exposed={{json .Config.ExposedPorts}}' "$ref"
+            docker inspect --format '{{range $k, $v := .Config.Labels}}label {{$k}}={{$v}}{{println}}{{end}}' "$ref" | sort
+            echo "## tools"
+            docker run --rm "$ref" sh -c '
+              for c in "rustc --version" "cargo --version" "rustfmt --version" "cargo clippy --version" \
+                       "rustup target list --installed" "wasm-bindgen --version" "sccache --version" "just --version" \
+                       "node --version" "npm --version" "python3 --version"; do
+                set -- $c
+                if command -v "$1" >/dev/null 2>&1; then printf "%s: %s\n" "$c" "$($c 2>&1 | tr "\n" " ")"; else echo "$c: absent"; fi
+              done
+              [ -d /ms-playwright ] && ls /ms-playwright | sed "s/^/ms-playwright: /"
+              true'
+            echo "## directories"
+            docker run --rm "$ref" sh -c 'find /src /target /cargo /sccache /ms-playwright -maxdepth 2 -printf "%m %u %p\n" 2>/dev/null | sort; true'
+            echo "## packages"
+            docker run --rm "$ref" sh -c 'dpkg-query -W -f "\${Package}\n" 2>/dev/null | sort'
+          }
+          describe "$OLD_TAG" > old.txt
+          describe "$NEW_TAG" > new.txt
+          {
+            echo "### cityloom-$IMAGE: $OLD_TAG → $NEW_TAG"
+            echo '```diff'
+            diff -u old.txt new.txt || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

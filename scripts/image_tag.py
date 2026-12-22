@@ -24,6 +24,9 @@ from pathlib import Path
 # The inputs of an image that are not in the checkout: tool versions and the folders each image makes writable.
 CONTENT_VARS = (
     "RUST_VERSION",
+    "NODE_VERSION",
+    "SCCACHE_VERSION",
+    "JUST_VERSION",
     "WASM_BINDGEN_VERSION",
     "PLAYWRIGHT_VERSION",
     "RUST_WRITABLE_DIRS",

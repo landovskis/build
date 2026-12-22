@@ -3,7 +3,12 @@
 # the checkout is built into the image.
 # `rust` is the Rust image, given as a build context: docker-bake.hcl builds it first, or
 # `docker build --build-context rust=docker-image://<rust image> …` takes one already built.
-FROM node:lts-slim AS node
+
+# The Node release copied in, as a full version (e.g. 26.15.1), so that a rebuild gets the same Node. Required: the
+# bake file (or `--build-arg`) must give it.
+ARG NODE_VERSION
+
+FROM node:${NODE_VERSION}-slim AS node
 
 # hadolint ignore=DL3006 # `rust` is a build context (the Rust image), not a registry image: it has no tag
 FROM rust

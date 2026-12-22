@@ -2,8 +2,10 @@ name: Toolchain images
 
 # Builds, caches and publishes the toolchain images of dockerfiles/ for a calling repository (see README.md). Their tag
 # is a hash of what they are built from (scripts/image_tag.py): when GHCR already has every requested image at that
-# tag, nothing is built; otherwise they are baked and pushed. A caller that changes a Dockerfile, or moves Rust,
-# wasm-bindgen or Playwright, is therefore tested on its own images.
+# tag, nothing is built; otherwise they are baked and pushed. A caller that changes a Dockerfile, or moves Rust, Node,
+# sccache, just, wasm-bindgen or Playwright, is therefore tested on its own images. Node, sccache and just default to
+# this release's versions (the same as docker-bake.hcl's defaults), so a caller pinned to a release gets the same tools
+# on every rebuild.
 on:
   workflow_call:
     inputs:
@@ -19,6 +21,18 @@ on:
         description: The Rust release the rust and e2e images are built on, e.g. 1.100.0.
         type: string
         required: true
+      node-version:
+        description: Node release of the js, docs and e2e images, as a full version (the node image's tag without -slim).
+        type: string
+        default: "26.15.1"
+      sccache-version:
+        description: Version of sccache to install in the rust and e2e images, as a full version.
+        type: string
+        default: "0.22.0"
+      just-version:
+        description: Version of just to install in the rust and e2e images, as a full version.
+        type: string
+        default: "1.60.0"
       wasm-bindgen-version:
         description: Version of wasm-bindgen-cli to install in the rust and e2e images. Empty - not installed.
         type: string
@@ -72,6 +86,9 @@ jobs:
       # Inputs reach the shell only through the environment, never spliced into a script.
       PREFIX: ${{ inputs.prefix }}
       RUST_VERSION: ${{ inputs.rust-version }}
+      NODE_VERSION: ${{ inputs.node-version }}
+      SCCACHE_VERSION: ${{ inputs.sccache-version }}
+      JUST_VERSION: ${{ inputs.just-version }}
       WASM_BINDGEN_VERSION: ${{ inputs.wasm-bindgen-version }}
       PLAYWRIGHT_VERSION: ${{ inputs.playwright-version }}
       RUST_WRITABLE_DIRS: ${{ inputs.rust-writable-dirs }}
@@ -117,6 +134,9 @@ jobs:
         run: |
           scripts/image_tag.py \
             --set "RUST_VERSION=$RUST_VERSION" \
+            --set "NODE_VERSION=$NODE_VERSION" \
+            --set "SCCACHE_VERSION=$SCCACHE_VERSION" \
+            --set "JUST_VERSION=$JUST_VERSION" \
             --set "WASM_BINDGEN_VERSION=$WASM_BINDGEN_VERSION" \
             --set "PLAYWRIGHT_VERSION=$PLAYWRIGHT_VERSION" \
             --set "RUST_WRITABLE_DIRS=$RUST_WRITABLE_DIRS" \

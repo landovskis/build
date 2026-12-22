@@ -52,9 +52,19 @@ jobs:
           }
           describe "$OLD_TAG" > old.txt
           describe "$NEW_TAG" > new.txt
+          section() { awk -v s="## $2" '$0 ~ /^## /{f=($0==s);next} f' "$1"; }
           {
             echo "### cityloom-$IMAGE: $OLD_TAG → $NEW_TAG"
+            for sec in config tools directories packages; do
+              o=$(section old.txt $sec | wc -l); n=$(section new.txt $sec | wc -l)
+              if diff -q <(section old.txt $sec) <(section new.txt $sec) >/dev/null; then r=identical; else r="differs ($(diff <(section old.txt $sec) <(section new.txt $sec) | grep -c '^[<>]') changed lines)"; fi
+              echo "section $sec: old $o lines, new $n lines: $r"
+            done
             echo '```diff'
             diff -u old.txt new.txt || true
+            echo '```'
+            echo "#### full description of the new image"
+            echo '```'
+            cat new.txt
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"

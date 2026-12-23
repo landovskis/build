@@ -81,16 +81,25 @@ for image in js docs e2e; do
 done
 expect_contains "docs python3" "Python 3" "$(run docs python3 --version)"
 
-# Chromium at the build this Playwright expects: ask Playwright where it would install each browser, and check each of
+# Chromium's headless shell at the build this Playwright expects: ask Playwright where it would install each browser, and check each of
 # those folders is in the image (a different Playwright expects a different build, in a differently named folder).
 # shellcheck disable=SC2016 # the script is for the container's shell
-locations=$(run e2e sh -c 'npx -y "playwright@$1" install --dry-run chromium 2>/dev/null' sh "$playwright" \
+locations=$(run e2e sh -c 'npx -y "playwright@$1" install --dry-run --only-shell chromium 2>/dev/null' sh "$playwright" \
     | sed -n 's/^ *Install location: *//p') || fail "e2e: playwright@$playwright could not report its install locations"
 [ -n "$locations" ] || fail "e2e: playwright@$playwright reported no install location"
 for location in $locations; do
     run e2e test -d "$location" || fail "e2e: $location is missing, so the image's Chromium is not the build of Playwright $playwright"
     echo "ok: e2e: $location (Playwright $playwright)"
 done
+
+# shellcheck disable=SC2016 # the script is for the container's shell
+run e2e sh -c '! ls -d /ms-playwright/chromium-* 2>/dev/null' || fail "e2e: the full Chromium is in the image"
+echo "ok: e2e: no full Chromium"
+# And it starts, with the libraries it needs.
+# shellcheck disable=SC2016 # the script is for the container's shell
+page=$(run e2e sh -c 'shell=$(find /ms-playwright -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -n 1) \
+    && "$shell" --no-sandbox --dump-dom "data:text/html,<p>it draws</p>" 2>/dev/null') || fail "e2e: the headless shell does not start"
+expect_contains "e2e headless shell" "<p>it draws</p>" "$page"
 
 # shellcheck disable=SC2086 # the lists are space-separated on purpose
 {

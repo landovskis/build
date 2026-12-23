@@ -9,7 +9,7 @@ a checkout is built into an image: every input is a build arg, set through the b
 | `rust` | `rust.Dockerfile` | Rust, the `wasm32-unknown-unknown` target, rustfmt, clippy, `wasm-bindgen-cli` (when a version is given), `just`, `sccache`, procps (`kill`); no Node | building, formatting and testing Rust |
 | `js`   | `js.Dockerfile`   | Node at `NODE_VERSION`                                                                                                                                | `npm ci` and scripts                  |
 | `docs` | `docs.Dockerfile` | Node at `NODE_VERSION`, Python 3                                                                                                                      | a documentation site and its checks   |
-| `e2e`  | `e2e.Dockerfile`  | everything in `rust`, plus Node at `NODE_VERSION` with npm, and Chromium at the build that the given Playwright expects                               | browser tests                         |
+| `e2e`  | `e2e.Dockerfile`  | everything in `rust`, plus Node at `NODE_VERSION` with npm, and Chromium's headless shell at the build that the given Playwright expects                               | browser tests                         |
 
 An image is named `${REGISTRY}${PREFIX}<rust|js|docs|e2e>:${TAG}`.
 

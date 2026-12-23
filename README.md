@@ -48,6 +48,7 @@ All inputs are strings.
 | `prefix`               | required            | Start of every image's name, after the registry.                                                              |
 | `targets`              | `rust js docs e2e`  | The images to build, space-separated. `e2e` starts from `rust`, so asking for it adds `rust`.                 |
 | `rust-version`         | required            | The Rust release the `rust` and `e2e` images are built on.                                                    |
+| `versions-script`      | empty               | Path, in the caller's repository, of a script that prints the versions the caller keeps in its own files.     |
 | `node-version`         | `26.15.1`           | Node release of `js`, `docs` and `e2e` (the `node` image's tag, without `-slim`).                             |
 | `sccache-version`      | `0.22.0`            | Version of `sccache` to install in `rust` (and so `e2e`).                                                     |
 | `just-version`         | `1.60.0`            | Version of `just` to install in `rust` (and so `e2e`).                                                        |
@@ -58,6 +59,8 @@ All inputs are strings.
 | `docs-writable-dirs`   | empty               | The same, in `docs`.                                                                                          |
 | `e2e-writable-dirs`    | empty               | The same, in `e2e`, in addition to `rust-writable-dirs`.                                                      |
 | `source`               | empty               | Repository URL for the `org.opencontainers.image.source` label, which links a GHCR package to it.             |
+
+`versions-script` saves the caller a job that would only read versions and pass them on. The script is run from the root of the caller's checkout and prints any of `rust=<version>`, `wasm-bindgen=<version>` and `playwright=<version>`, one a line, and nothing else. Each is used when the input of that name is empty, so a caller with a script can leave `rust-version` and `playwright-version` out. The script runs in the job that may push packages, so point it only at code you would let do that.
 
 The run fails, naming the input, when `prefix` or `rust-version` is empty, when `targets` names anything but `rust`, `js`, `docs` or `e2e`, when `e2e` is a target and `playwright-version` is empty, or when `node-version`, `sccache-version` or `just-version` is not a full `MAJOR.MINOR.PATCH` version, or is empty while a target needs it.
 

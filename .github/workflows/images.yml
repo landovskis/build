@@ -18,9 +18,15 @@ on:
         type: string
         default: rust js docs e2e
       rust-version:
-        description: The Rust release the rust and e2e images are built on, e.g. 1.100.0.
+        description: The Rust release the rust and e2e images are built on, e.g. 1.100.0. Required, here or from versions-script.
         type: string
-        required: true
+        default: ""
+      versions-script:
+        description: >-
+          Path, in the caller's repository, of a script that prints `rust=`, `wasm-bindgen=` and `playwright=` lines, for a
+          caller that keeps these versions in its own files. Each is used when its input is empty. Empty - no script.
+        type: string
+        default: ""
       node-version:
         description: Node release of the js, docs and e2e images, as a full version (the node image's tag without -slim).
         type: string
@@ -38,7 +44,7 @@ on:
         type: string
         default: ""
       playwright-version:
-        description: Playwright version whose Chromium build the e2e image installs. Required when targets has e2e.
+        description: Playwright version whose Chromium build the e2e image installs. Required, here or from versions-script, when targets has e2e.
         type: string
         default: ""
       rust-writable-dirs:
@@ -123,6 +129,19 @@ jobs:
             echo "::error::checked out $head, not the pinned $WORKFLOW_SHA"
             exit 1
           fi
+      # The caller's versions, read in this job: a job of the caller's for them would add its start to every run. The script
+      # is the caller's code and runs beside a token that can push packages, which whoever can change the script on a
+      # branch of the caller's repository can already ask for in a workflow; a fork's pull request gets no such token.
+      - if: inputs.versions-script != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: caller
+          persist-credentials: false
+      - if: inputs.versions-script != ''
+        name: Read the caller's versions
+        env:
+          VERSIONS_SCRIPT: ${{ inputs.versions-script }}
+        run: scripts/caller_versions.py caller
       - id: inputs
         name: Check the inputs
         env:

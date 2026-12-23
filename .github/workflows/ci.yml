@@ -65,9 +65,26 @@ jobs:
       e2e-writable-dirs: tests/e2e/node_modules
       source: ${{ github.server_url }}/${{ github.repository }}
 
+  # A caller that keeps its versions in its own files: the same versions, so the same tag (the smoke job compares them).
+  images-from-script:
+    name: Images, versions from a script
+    needs: images
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+    with:
+      prefix: build-test-
+      versions-script: scripts/tests/example-versions.sh
+      rust-writable-dirs: target node_modules .tools
+      js-writable-dirs: node_modules
+      docs-writable-dirs: website/node_modules
+      e2e-writable-dirs: tests/e2e/node_modules
+      source: ${{ github.server_url }}/${{ github.repository }}
+
   smoke:
     name: Smoke
-    needs: images
+    needs: [images, images-from-script]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -89,6 +106,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: The script's versions give the same tag
+        env:
+          TAG: ${{ needs.images.outputs.tag }}
+          FROM_SCRIPT: ${{ needs.images-from-script.outputs.tag }}
+        run: |
+          [ "$TAG" = "$FROM_SCRIPT" ] || { echo "::error::the inputs give $TAG, the script $FROM_SCRIPT"; exit 1; }
       - name: Check the images
         env:
           REGISTRY: ${{ needs.images.outputs.registry }}

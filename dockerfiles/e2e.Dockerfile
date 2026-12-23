@@ -27,9 +27,10 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 ENV npm_config_cache=/tmp/npm-cache
 # Chromium at the build the given Playwright expects, outside the checkout so that `npm ci` in the project finds it,
-# with the libraries it needs (`--with-deps`). Rebuild the image when the project moves Playwright.
+# with the libraries it needs (`--with-deps`). Only the headless shell, which Playwright runs headless tests in: the full
+# browser would add about 200 MB to what every job pulls. Rebuild the image when the project moves Playwright.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN npx -y "playwright@$PLAYWRIGHT_VERSION" install --with-deps chromium \
+RUN npx -y "playwright@$PLAYWRIGHT_VERSION" install --with-deps --only-shell chromium \
     && rm -rf /tmp/npm-cache /var/lib/apt/lists/* \
     && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
 # The README mounts volumes over checkout folders such as the tests' node_modules too (the host's packages may be

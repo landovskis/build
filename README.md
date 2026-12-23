@@ -4,7 +4,7 @@ Shared build infrastructure: the generic toolchain Dockerfiles and the reusable 
 
 ## Images
 
-Four images hold the tools to build and test a project without installing them on the host: `rust`, `js`, `docs` and `e2e` (the Rust image plus Node and Chromium). They hold tools only; a project's checkout is mounted at `/src`. Nothing in this repository is specific to one project: every project-specific input is a variable. [`dockerfiles/README.md`](dockerfiles/README.md) lists what each image holds and every variable.
+Four images hold the tools to build and test a project without installing them on the host: `rust`, `js`, `docs` and `e2e` (the Rust image plus Node and Chromium's headless shell). They hold tools only; a project's checkout is mounted at `/src`. Nothing in this repository is specific to one project: every project-specific input is a variable. [`dockerfiles/README.md`](dockerfiles/README.md) lists what each image holds and every variable.
 
 An image is named `ghcr.io/<owner>/<prefix><rust|js|docs|e2e>:<tag>`. The tag is a hash of what the image is built from (the Dockerfiles, the bake file and the version and folder inputs), so a caller's images are rebuilt only when one of those changes.
 
@@ -48,6 +48,7 @@ All inputs are strings.
 | `prefix`               | required            | Start of every image's name, after the registry.                                                              |
 | `targets`              | `rust js docs e2e`  | The images to build, space-separated. `e2e` starts from `rust`, so asking for it adds `rust`.                 |
 | `rust-version`         | required            | The Rust release the `rust` and `e2e` images are built on.                                                    |
+| `versions-script`      | empty               | Path, in the caller's repository, of a script that prints the versions the caller keeps in its own files.     |
 | `node-version`         | `26.15.1`           | Node release of `js`, `docs` and `e2e` (the `node` image's tag, without `-slim`).                             |
 | `sccache-version`      | `0.22.0`            | Version of `sccache` to install in `rust` (and so `e2e`).                                                     |
 | `just-version`         | `1.60.0`            | Version of `just` to install in `rust` (and so `e2e`).                                                        |
@@ -58,6 +59,8 @@ All inputs are strings.
 | `docs-writable-dirs`   | empty               | The same, in `docs`.                                                                                          |
 | `e2e-writable-dirs`    | empty               | The same, in `e2e`, in addition to `rust-writable-dirs`.                                                      |
 | `source`               | empty               | Repository URL for the `org.opencontainers.image.source` label, which links a GHCR package to it.             |
+
+`versions-script` saves the caller a job that would only read versions and pass them on. The script is run from the root of the caller's checkout and prints any of `rust=<version>`, `wasm-bindgen=<version>` and `playwright=<version>`, one a line, and nothing else. Each is used when the input of that name is empty, so a caller with a script can leave `rust-version` and `playwright-version` out. The script runs in the job that may push packages, so point it only at code you would let do that.
 
 The run fails, naming the input, when `prefix` or `rust-version` is empty, when `targets` names anything but `rust`, `js`, `docs` or `e2e`, when `e2e` is a target and `playwright-version` is empty, or when `node-version`, `sccache-version` or `just-version` is not a full `MAJOR.MINOR.PATCH` version, or is empty while a target needs it.
 
@@ -73,6 +76,8 @@ The run fails, naming the input, when `prefix` or `rust-version` is empty, when 
 An image's reference is `<registry><prefix><target>:<tag>`.
 
 A pull request from a fork has a token that cannot push packages. It can use only images that a maintainer's run has already pushed; when they are missing, the run fails with a message saying so.
+
+The `e2e` image has Chromium's headless shell only, which is what Playwright runs headless tests in. A test that sets `channel` or runs headed needs the full browser, which the image does not have.
 
 ## Building locally
 
